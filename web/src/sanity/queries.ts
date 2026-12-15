@@ -14,10 +14,9 @@ const allGigsQuery = `
   "event": coalesce(
     event->{ "name": name, "slug": slug.current }, null
   ),
-  "artists": artist[]->{
-    "name": name,
-    "slug": slug.current
-  }
+  "artists": coalesce(
+    artist[]->{ "name": name, "slug": slug.current }, []
+  )
 }
 `;
 

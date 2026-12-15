@@ -50,7 +50,6 @@ export default {
           to: [{ type: "artist" }],
         },
       ],
-      validation: (Rule) => Rule.required(),
     },
     {
       title: "Venue",
