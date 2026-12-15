@@ -1,21 +1,16 @@
 import { Suspense } from 'react';
-import { getAllGigs, getAllArtists, getAllEvents, getAllVenues } from '@/sanity/queries';
+import { getAllGigs } from '@/sanity/queries';
 
 import Homepage from './homepage';
 
 export const revalidate = 300;
 
 export default async function Page() {
-  const [gigs, artists, venues, events] = await Promise.all([
-    await getAllGigs(),
-    await getAllArtists(),
-    await getAllVenues(),
-    await getAllEvents(),
-  ]);
+  const gigs = await getAllGigs();
 
   return (
     <Suspense>
-      <Homepage gigs={gigs} artists={artists} venues={venues} events={events} />
+      <Homepage gigs={gigs} />
     </Suspense>
   );
 }

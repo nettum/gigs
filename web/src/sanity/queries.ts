@@ -1,4 +1,4 @@
-import { ArtistType, EventType, GigType, VenueType } from '@/types';
+import { GigDetailType, GigLinkType, GigType } from '@/types';
 import client from './client';
 
 const allGigsQuery = `
@@ -9,7 +9,8 @@ const allGigsQuery = `
   concertDate,
   "venue": {
     "name": venue->name,
-    "slug": venue->slug.current
+    "slug": venue->slug.current,
+    "festivalVenue": venue->festivalVenue == true
   },
   "event": coalesce(
     event->{ "name": name, "slug": slug.current }, null
@@ -20,43 +21,68 @@ const allGigsQuery = `
 }
 `;
 
-const allArtistsQuery = `
-*[_type == "artist"]|order(lower(name) asc) {
-  name,
-  "slug": slug.current
-}
-`;
-
-const allVenuesQuery = `
-*[_type == "venue" && festivalVenue != true]|order(lower(name) asc) {
-  name,
-  "slug": slug.current
-}
-`;
-
-const allEventsQuery = `
-*[_type == "event"]|order(startDate desc) {
-  name,
-  "slug": slug.current
-}
-`;
-
 export async function getAllGigs() {
   const data = await client.fetch<GigType[]>(allGigsQuery);
   return data;
 }
 
-export async function getAllArtists() {
-  const data = await client.fetch<ArtistType[]>(allArtistsQuery);
-  return data;
-}
+const gigProjection = `
+  title,
+  "slug": slug.current,
+  concertImage,
+  concertDate,
+  "venue": {
+    "name": venue->name,
+    "slug": venue->slug.current,
+    "festivalVenue": venue->festivalVenue == true
+  },
+  "event": coalesce(event->{ "name": name, "slug": slug.current }, null),
+  "artists": coalesce(artist[]->{ "name": name, "slug": slug.current }, [])
+`;
 
-export async function getAllVenues() {
-  const data = await client.fetch<VenueType[]>(allVenuesQuery);
-  return data;
+const gigBySlugQuery = `
+*[_type == "gig" && slug.current == $slug && concertDate <= now()][0]{
+  ${gigProjection},
+  "artistSlugs": coalesce(artist[]->slug.current, []),
+  "day": string::split(concertDate, "T")[0]
 }
+`;
 
-export async function getAllEvents() {
-  const data = await client.fetch<EventType[]>(allEventsQuery);
-  return data;
+const relatedQuery = `
+{
+  "prev": *[_type == "gig" && concertDate < $date && concertDate <= now()]
+    |order(concertDate desc)[0]{ "title": title, "slug": slug.current },
+  "next": *[_type == "gig" && concertDate > $date && concertDate <= now()]
+    |order(concertDate asc)[0]{ "title": title, "slug": slug.current },
+  "sameNight": *[
+    _type == "gig" && concertDate <= now() &&
+    string::split(concertDate, "T")[0] == $day && slug.current != $slug
+  ]|order(concertDate asc){ ${gigProjection} },
+  "alsoSeen": *[
+    _type == "gig" && concertDate <= now() && slug.current != $slug &&
+    count((artist[]->slug.current)[@ in $artistSlugs]) > 0
+  ]|order(concertDate desc){ ${gigProjection} }
+}
+`;
+
+export async function getGigBySlug(slug: string): Promise<GigDetailType | null> {
+  const gig = await client.fetch<
+    (GigType & { artistSlugs: string[]; day: string }) | null
+  >(gigBySlugQuery, { slug });
+
+  if (!gig) return null;
+
+  const related = await client.fetch<{
+    prev: GigLinkType | null;
+    next: GigLinkType | null;
+    sameNight: GigType[];
+    alsoSeen: GigType[];
+  }>(relatedQuery, {
+    slug,
+    day: gig.day,
+    date: gig.concertDate,
+    artistSlugs: gig.artistSlugs,
+  });
+
+  return { ...gig, ...related };
 }

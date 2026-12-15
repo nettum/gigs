@@ -1,79 +1,91 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { GigType } from '@/types';
-import Gig from './Gig';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { GigType, ViewMode } from '@/types';
+import { gigYear } from '@/lib/filters';
+import GigGrid from './GigGrid';
+import GigList from './GigList';
 import GigImageOverlay from './GigImageOverlay';
+import YearRail, { YearMark } from './YearRail';
+import { useIncremental } from './useIncremental';
 
 type GigsProps = {
   gigs: GigType[];
+  view: ViewMode;
+  cacheKey: string;
 };
 
-type State = {
-  hovered: GigType | null;
-  focused: GigType | null;
-  overlay: GigType | null;
-};
-
-type Action =
-  | { type: 'hover'; gig: GigType }
-  | { type: 'leave' }
-  | { type: 'focus'; gig: GigType }
-  | { type: 'unfocus' }
-  | { type: 'reset' };
-
-function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case 'hover':   return { ...state, hovered: action.gig, overlay: action.gig };
-    case 'leave':   return { ...state, hovered: null };
-    case 'focus':   return { ...state, focused: action.gig, overlay: action.gig };
-    case 'unfocus': return { ...state, focused: null };
-    case 'reset':   return { hovered: state.hovered, focused: null, overlay: state.overlay };
-  }
-}
-
-export default function Gigs({ gigs }: GigsProps) {
-  const [{ hovered, focused, overlay }, dispatch] = useReducer(reducer, {
-    hovered: null, focused: null, overlay: null,
-  });
+export default function Gigs({ gigs, view, cacheKey }: GigsProps) {
+  const [hovered, setHovered] = useState<GigType | null>(null);
   const deactivateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { dispatch({ type: 'reset' }); }, [gigs]);
+  const step = view === 'grid' ? 60 : 50;
+  const { visible, hasMore, sentinel, reveal } = useIncremental(gigs, step, cacheKey);
 
   const handleActivate = useCallback((gig: GigType) => {
     if (deactivateTimer.current) clearTimeout(deactivateTimer.current);
-    dispatch({ type: 'hover', gig });
+    setHovered(gig);
   }, []);
 
   const handleDeactivate = useCallback(() => {
-    deactivateTimer.current = setTimeout(() => dispatch({ type: 'leave' }), 50);
+    deactivateTimer.current = setTimeout(() => setHovered(null), 50);
   }, []);
 
-  const handleClick = useCallback((gig: GigType) => {
-    dispatch({ type: 'focus', gig });
-  }, []);
+  const marks = useMemo<YearMark[]>(() => {
+    const seen = new Set<string>();
+    const out: YearMark[] = [];
+    gigs.forEach((gig, index) => {
+      const year = gigYear(gig);
+      if (seen.has(year)) return;
+      seen.add(year);
+      out.push({ year, index, date: gig.concertDate.slice(0, 10) });
+    });
+    return out;
+  }, [gigs]);
 
-  const handleUnfocus = useCallback(() => {
-    dispatch({ type: 'unfocus' });
-  }, []);
+  const handleJump = useCallback(
+    (mark: YearMark) => {
+      reveal(mark.index);
 
-  const displayedGig = focused ?? hovered;
-  const isDimmed = !!displayedGig;
+      /* Rows above the target are content-visibility placeholders until they render, so the
+         first scroll lands short and everything shifts underneath. Re-aim each frame until
+         the heading actually settles at the top. */
+      let tries = 0;
+      const settle = () => {
+        const node = document.getElementById(`n-${mark.date}`);
+        if (!node) {
+          if (tries++ < 20) requestAnimationFrame(settle);
+          return;
+        }
+        const before = node.getBoundingClientRect().top;
+        node.scrollIntoView({ block: 'start' });
+        if (Math.abs(before) > 4 && tries++ < 20) requestAnimationFrame(settle);
+      };
+      requestAnimationFrame(settle);
+    },
+    [reveal]
+  );
+
+  /* The grid already shows every photo; the backdrop is the list's own trick. */
+  const previewGig = view === 'list' ? hovered : null;
 
   return (
     <>
-      <GigImageOverlay gig={overlay} onUnfocus={focused ? handleUnfocus : undefined} />
-      <main className={`pt-16 transition-opacity duration-700 ease-out ${focused ? 'opacity-0 pointer-events-none' : ''} ${isDimmed ? '[&_.gig-item]:opacity-15' : ''}`}>
-        {gigs.map((gig) => (
-          <Gig
-            key={gig.slug}
-            gig={gig}
-            isActive={hovered?.slug === gig.slug}
+      <GigImageOverlay gig={previewGig} />
+      <YearRail marks={marks} onJump={handleJump} />
+      <main className={`pt-4 ${previewGig ? '[&_.gig-item]:opacity-25' : ''}`}>
+        {view === 'grid' ? (
+          <GigGrid gigs={visible} hasMore={hasMore} sentinel={sentinel} />
+        ) : (
+          <GigList
+            gigs={visible}
+            hasMore={hasMore}
+            sentinel={sentinel}
+            activeSlug={hovered?.slug}
             onActivate={handleActivate}
             onDeactivate={handleDeactivate}
-            onClick={handleClick}
           />
-        ))}
+        )}
       </main>
     </>
   );

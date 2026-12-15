@@ -6,6 +6,7 @@ export type ArtistType = {
 export type VenueType = {
   name: string;
   slug: string;
+  festivalVenue?: boolean;
 };
 
 export type EventType = {
@@ -46,3 +47,14 @@ export type GigType = {
 };
 
 export type FilterType = 'artist' | 'venue' | 'event' | 'year' | 'search' | 'none';
+
+export type ViewMode = 'list' | 'grid';
+
+export type GigLinkType = { title: string; slug: string };
+
+export type GigDetailType = GigType & {
+  prev: GigLinkType | null;
+  next: GigLinkType | null;
+  sameNight: GigType[];
+  alsoSeen: GigType[];
+};

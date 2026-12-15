@@ -2,13 +2,50 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer utilities {
-  .menu-transition {
-    transition: left 0.1s ease-out, opacity 0.2s ease-in;
-  }
-  .menu-button {
-    @apply px-2 py-1 bg-amber-400 text-zinc-900
-    border border-zinc-900 rounded
-    hover:bg-zinc-900 hover:text-amber-200;
-  }
+/*
+  Palette tokens. Every component speaks in roles — ground, ink, accent — so a scheme is
+  six numbers in one place rather than a find-and-replace across the app.
+    ground  page background
+    shade   deeper than ground, for scrims over photos
+    raise   a step above ground, for tiles and cards
+    ink     body text
+    accent  the one colour that means "this one"
+    on-accent  text sitting on accent
+*/
+:root,
+[data-theme='gallery'] {
+  --ground: 12 12 14;
+  --shade: 0 0 0;
+  --raise: 32 32 36;
+  --ink: 236 233 226;
+  --accent: 251 191 36;
+  --on-accent: 12 12 14;
+}
+
+/* The original scheme: amber as the body text colour rather than as an accent. */
+[data-theme='poster'] {
+  --ground: 24 24 27;
+  --shade: 9 9 11;
+  --raise: 39 39 42;
+  --ink: 254 243 199;
+  --accent: 251 191 36;
+  --on-accent: 24 24 27;
+}
+
+[data-theme='mono'] {
+  --ground: 10 10 11;
+  --shade: 0 0 0;
+  --raise: 32 32 35;
+  --ink: 232 232 232;
+  --accent: 245 245 245;
+  --on-accent: 10 10 11;
+}
+
+[data-theme='acid'] {
+  --ground: 11 12 11;
+  --shade: 0 0 0;
+  --raise: 31 34 31;
+  --ink: 231 233 228;
+  --accent: 190 242 100;
+  --on-accent: 11 12 11;
 }

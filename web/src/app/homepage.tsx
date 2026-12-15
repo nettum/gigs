@@ -1,124 +1,152 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 import Gigs from '@/components/Gigs';
-import Menu from '@/components/Menu';
-import Search from '@/components/Search';
+import FilterBar from '@/components/FilterBar';
+import CommandPalette from '@/components/CommandPalette';
 
-import { ArtistType, EventType, FilterType, GigType, VenueType } from '@/types';
+import {
+  EMPTY_FILTERS,
+  FacetKey,
+  Filters,
+  applyFilters,
+  buildFacets,
+  chipsFor,
+  facetCounts,
+  parseFilters,
+  parseView,
+  removeValue,
+  serializeFilters,
+  summarise,
+  toggleValue,
+} from '@/lib/filters';
+import { GigType, ViewMode } from '@/types';
 
 type HomePageProps = {
-  artists: ArtistType[];
-  venues: VenueType[];
-  events: EventType[];
   gigs: GigType[];
 };
 
-export default function Homepage(props: HomePageProps) {
-  const { artists, venues, events, gigs: allGigs } = props;
-
+export default function Homepage({ gigs: allGigs }: HomePageProps) {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const paramString = searchParams.toString();
 
-  const artist = searchParams.get('artist');
-  const venue = searchParams.get('venue');
-  const event = searchParams.get('event');
-  const year = searchParams.get('year');
-  const search = searchParams.get('search');
+  const urlFilters = useMemo(() => parseFilters(new URLSearchParams(paramString)), [paramString]);
+  const urlView = useMemo(() => parseView(new URLSearchParams(paramString)), [paramString]);
+  const urlString = useMemo(() => serializeFilters(urlFilters, urlView), [urlFilters, urlView]);
 
-  const [filter, setFilter] = useState<{
-    type: FilterType;
-    value: string;
-  }>(() => {
-    if (artist) return { type: 'artist', value: artist };
-    if (venue) return { type: 'venue', value: venue };
-    if (event) return { type: 'event', value: event };
-    if (year) return { type: 'year', value: year };
-    if (search) return { type: 'search', value: search };
+  const [filters, setFilters] = useState<Filters>(urlFilters);
+  const [view, setView] = useState<ViewMode>(urlView);
+  const [seenUrl, setSeenUrl] = useState(urlString);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-    return { type: 'none', value: '' };
-  });
-
-  const filterGigs = useCallback((gigs: GigType[], type: FilterType, value: string) => {
-    let filteredGigs: GigType[] = [];
-    switch (type as FilterType) {
-      case 'artist':
-        filteredGigs = gigs.filter((gig) => gig.artists.some((artist) => artist.slug === value));
-        break;
-      case 'venue':
-        filteredGigs = gigs.filter((gig) => gig.venue.slug === value);
-        break;
-      case 'event':
-        filteredGigs = gigs.filter((gig) => gig.event?.slug === value);
-        break;
-      case 'year':
-        filteredGigs = gigs.filter((gig) => gig.concertDate.substring(0, 4) === value);
-        break;
-      case 'search':
-        filteredGigs = gigs.filter((gig) => {
-          const lowercaseTerm = value.toLowerCase();
-          return (
-            gig.artists.some((artist) => artist.name.toLowerCase().includes(lowercaseTerm)) ||
-            (gig.event?.name.toLowerCase().includes(lowercaseTerm) ?? false) ||
-            gig.venue.name.toLowerCase().includes(lowercaseTerm) ||
-            gig.title.toLowerCase().includes(lowercaseTerm)
-          );
-        });
-        break;
-      case 'none':
-        filteredGigs = gigs;
-        break;
-    }
-
-    return filteredGigs;
-  }, []);
-
-  const filteredGigs = useMemo(
-    () => filterGigs(allGigs, filter.type, filter.value),
-    [allGigs, filter, filterGigs]
-  );
-
-  const handleFilter = useCallback(
-    (type: FilterType, value: string) => {
-      if (type === 'none') {
-        router.push('/');
-      } else {
-        router.push(`/?${type}=${encodeURIComponent(value)}`);
-      }
-      setFilter({ type, value });
-    },
-    [router]
-  );
-
-  const maxYear = new Date().getFullYear();
-  const minYear =
-    allGigs.length > 0 ? Number(allGigs[allGigs.length - 1].concertDate.substring(0, 4)) : maxYear;
-
-  let yearList: number[] = [];
-  for (var i = maxYear; i >= minYear; i--) {
-    yearList.push(i);
+  /* Back/forward changed the URL under us — adopt it (React's "adjust state on prop change"). */
+  if (urlString !== seenUrl) {
+    setSeenUrl(urlString);
+    setFilters(urlFilters);
+    setView(urlView);
   }
 
+  const commit = useCallback((next: Filters, nextView: ViewMode) => {
+    const url = serializeFilters(next, nextView);
+    setFilters(next);
+    setView(nextView);
+    setSeenUrl(url);
+    window.history.pushState(null, '', url);
+  }, []);
+
+  const facets = useMemo(() => buildFacets(allGigs), [allGigs]);
+  const counts = useMemo(() => facetCounts(allGigs, filters), [allGigs, filters]);
+  const filteredGigs = useMemo(() => applyFilters(allGigs, filters), [allGigs, filters]);
+  const chips = useMemo(() => chipsFor(filters, facets), [filters, facets]);
+  const summary = useMemo(() => summarise(filteredGigs), [filteredGigs]);
+
+  /* Re-rendering hundreds of rows is the slow part, so let the bar, the chips and the
+     palette update straight away and let the list catch up a frame later. */
+  const visibleGigs = useDeferredValue(filteredGigs);
+  const stale = visibleGigs !== filteredGigs;
+
+  const handleToggleFacet = useCallback(
+    (key: FacetKey, value: string) => commit(toggleValue(filters, key, value), view),
+    [commit, filters, view]
+  );
+
+  const handleRemoveChip = useCallback(
+    (key: FacetKey, value: string) => commit(removeValue(filters, key, value), view),
+    [commit, filters, view]
+  );
+
+  const handleSubmitQuery = useCallback(
+    (value: string) => commit({ ...filters, q: value }, view),
+    [commit, filters, view]
+  );
+
+  const handleClearQuery = useCallback(
+    () => commit({ ...filters, q: '' }, view),
+    [commit, filters, view]
+  );
+  const handleClearAll = useCallback(() => commit(EMPTY_FILTERS, view), [commit, view]);
+  const handleSetView = useCallback(
+    (next: ViewMode) => commit(filters, next),
+    [commit, filters]
+  );
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen(true);
+      } else if (!typing && event.key === '/') {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
-    <div className="relative w-full min-h-lvh text-amber-200 overflow-hidden">
-      <div className="absolute left-0 top-0 p-4 md:px-8 text-base z-10">
-        # gigs: {filteredGigs.length}
-      </div>
-      <div className="flex justify-end items-center gap-2 p-4">
-        <div className="cursor-pointer scale-90 z-10">
-          <Search onSearch={handleFilter} />
+    <div className="relative min-h-lvh w-full overflow-x-clip text-ink">
+      <FilterBar
+        chips={chips}
+        query={filters.q}
+        counts={summary}
+        onRemoveChip={handleRemoveChip}
+        onClearQuery={handleClearQuery}
+        onClearAll={handleClearAll}
+        onOpenPalette={() => setPaletteOpen(true)}
+        view={view}
+        onSetView={handleSetView}
+      />
+
+      {visibleGigs.length === 0 ? (
+        <p className="px-4 py-24 text-center text-ink/50">
+          No gigs match those filters.
+        </p>
+      ) : (
+        <div className={stale ? 'opacity-60 transition-opacity duration-150' : ''}>
+          <Gigs gigs={visibleGigs} view={view} cacheKey={urlString} />
         </div>
-        <Menu
-          artists={artists}
-          venues={venues}
-          events={events}
-          years={yearList}
-          onSetFilter={handleFilter}
-        />
-      </div>
-      <Gigs gigs={filteredGigs} />
+      )}
+
+      <CommandPalette
+        open={paletteOpen}
+        facets={facets}
+        counts={counts}
+        filters={filters}
+        onClose={closePalette}
+        onToggleFacet={handleToggleFacet}
+        onSubmitQuery={handleSubmitQuery}
+      />
     </div>
   );
 }
