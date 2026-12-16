@@ -147,6 +147,7 @@ export default function Homepage({ gigs: allGigs, initialView }: HomePageProps) 
         facets={facets}
         counts={counts}
         filters={filters}
+        resultCount={summary.gigs}
         onClose={closePalette}
         onToggleFacet={handleToggleFacet}
         onSubmitQuery={handleSubmitQuery}

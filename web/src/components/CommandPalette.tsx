@@ -10,12 +10,14 @@ import {
   Filters,
 } from '@/lib/filters';
 import SearchIcon from '@/components/icons/SearchIcon';
+import XIcon from '@/components/icons/XIcon';
 
 type Props = {
   open: boolean;
   facets: Facets;
   counts: Record<FacetKey, Map<string, number>>;
   filters: Filters;
+  resultCount: number;
   onClose: () => void;
   onToggleFacet: (key: FacetKey, value: string) => void;
   onSubmitQuery: (value: string) => void;
@@ -27,6 +29,8 @@ type Row =
 
 const PER_GROUP = 6;
 const PER_GROUP_IDLE = 5;
+
+const nf = new Intl.NumberFormat('nb-NO');
 
 /** 3 = prefix, 2 = word start, 1 = substring, 0.5 = subsequence, 0 = no match. */
 function score(label: string, term: string) {
@@ -48,6 +52,7 @@ export default function CommandPalette({
   facets,
   counts,
   filters,
+  resultCount,
   onClose,
   onToggleFacet,
   onSubmitQuery,
@@ -126,9 +131,11 @@ export default function CommandPalette({
       onToggleFacet(row.option.key, row.option.value);
       setTerm('');
       setActive(0);
-      /* A mouse pick leaves focus on the option button, where the input's key
-         handler never fires — put it back so esc and the arrows keep working. */
-      inputRef.current?.focus();
+      /* A mouse pick leaves focus on the option button, where the input's key handler
+         never fires — put it back so esc and the arrows keep working. Not on touch:
+         there, refocusing throws the on-screen keyboard back over the list the user
+         is picking from. The keyboard returns when they tap the field again. */
+      if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
     },
     [onClose, onSubmitQuery, onToggleFacet]
   );
@@ -198,8 +205,9 @@ export default function CommandPalette({
           <button
             type="button"
             onClick={onClose}
-            className="hidden rounded border border-ink/25 px-1.5 py-0.5 text-[11px] text-ink/50 sm:block">
-            esc
+            aria-label="Close search"
+            className="-mr-2 shrink-0 p-2 text-ink/50 transition-colors hover:text-accent">
+            <XIcon />
           </button>
         </div>
 
@@ -245,11 +253,24 @@ export default function CommandPalette({
           ))}
         </div>
 
-        <div className="hidden items-center gap-4 border-t border-ink/15 px-4 py-2 text-[11px] text-ink/40 sm:flex">
-          <span>↑↓ navigate</span>
-          <span>↵ toggle</span>
-          <span>esc close</span>
-          <span className="ml-auto">Filters stack — pick several</span>
+        {/* Filters apply as they are picked, so the button only dismisses the panel.
+            It is the way back to the wall on a phone, where there is no esc key and
+            the panel covers the backdrop — and it reads the same on every screen. */}
+        <div className="flex items-center gap-4 border-t border-ink/15 p-3">
+          <div className="hidden items-center gap-4 text-[11px] text-ink/40 sm:flex">
+            <span>↑↓ navigate</span>
+            <span>↵ toggle</span>
+            <span>esc close</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full rounded-lg bg-accent px-4 py-3 text-sm font-medium text-on-accent
+              transition-opacity hover:opacity-90 sm:ml-auto sm:w-auto sm:py-2">
+            {resultCount === 0
+              ? 'Back to the wall'
+              : `Show ${nf.format(resultCount)} ${resultCount === 1 ? 'gig' : 'gigs'}`}
+          </button>
         </div>
       </div>
     </div>
