@@ -9,7 +9,7 @@ import StatCard from '@/components/stats/StatCard';
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: 'Marius - Gig stats',
+  title: 'Internettum - Gig stats',
   description: 'Numbers behind the gigs I have attended',
 };
 

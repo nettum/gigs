@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Marius - Gigs',
+  title: 'Internettum - Gigs',
   description: "A list of all the gigs I've attended",
   icons: {
     icon: '/favicon.ico',

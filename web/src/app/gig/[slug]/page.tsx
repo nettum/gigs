@@ -22,13 +22,13 @@ const timeFormat = new Intl.DateTimeFormat('nb-NO', { hour: '2-digit', minute: '
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const gig = await getGigBySlug(slug);
-  if (!gig) return { title: 'Marius - Gigs' };
+  if (!gig) return { title: 'Internettum - Gigs' };
 
   const where = gig.event ? `${gig.event.name} · ${gig.venue.name}` : gig.venue.name;
   const description = `${dateFormat.format(new Date(gig.concertDate))} · ${where}`;
 
   return {
-    title: `${gig.title} - Marius Gigs`,
+    title: `${gig.title} - Internettum Gigs`,
     description,
     openGraph: {
       title: gig.title,
