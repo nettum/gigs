@@ -12,6 +12,7 @@ export default function GigCardLink({ gig, showDate = true }: { gig: GigType; sh
   return (
     <Link
       href={`/gig/${gig.slug}`}
+      replace
       className="group flex items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-accent/10">
       <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded bg-raise">
         {gig.concertImage && (

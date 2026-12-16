@@ -50,9 +50,13 @@ export default async function GigPage({ params }: Props) {
       <header className="flex items-center gap-2 px-4 py-4 md:px-8">
         <BackToWall />
         <span className="flex-1" />
+        {/* Walking the dates replaces the history entry instead of stacking one, so Back
+            is always a single step from the wall however many gigs deep you go. The same
+            goes for the related gigs further down. */}
         {gig.prev && (
           <Link
             href={`/gig/${gig.prev.slug}`}
+            replace
             title={gig.prev.title}
             aria-label={`Earlier gig: ${gig.prev.title}`}
             className="rounded-md border border-ink/30 px-2.5 py-1.5 text-sm text-ink/70 transition-colors hover:border-accent hover:text-accent">
@@ -62,6 +66,7 @@ export default async function GigPage({ params }: Props) {
         {gig.next && (
           <Link
             href={`/gig/${gig.next.slug}`}
+            replace
             title={gig.next.title}
             aria-label={`Later gig: ${gig.next.title}`}
             className="rounded-md border border-ink/30 px-2.5 py-1.5 text-sm text-ink/70 transition-colors hover:border-accent hover:text-accent">

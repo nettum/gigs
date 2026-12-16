@@ -23,6 +23,14 @@ import {
 } from '@/lib/filters';
 import { GigType, ViewMode } from '@/types';
 
+/* The cookie, not the prop, is the truth once the page is live: a soft back from a gig
+   replays the wall's cached payload, which was rendered before the view was switched.
+   Server and client read the same cookie, so this still matches on hydration. */
+function storedView(fallback: ViewMode): ViewMode {
+  if (typeof document === 'undefined') return fallback;
+  return /(?:^|;\s*)view=list(?:;|$)/.test(document.cookie) ? 'list' : 'grid';
+}
+
 type HomePageProps = {
   gigs: GigType[];
   initialView: ViewMode;
@@ -41,7 +49,7 @@ export default function Homepage({ gigs: allGigs, initialView }: HomePageProps) 
 
   /* A preference, not URL state: it survives filtering and is not carried by a shared
      link. Kept in a cookie so the server renders the chosen view directly. */
-  const [view, setView] = useState<ViewMode>(initialView);
+  const [view, setView] = useState<ViewMode>(() => storedView(initialView));
 
   /* Back/forward changed the URL under us — adopt it (React's "adjust state on prop change"). */
   if (urlString !== seenUrl) {
