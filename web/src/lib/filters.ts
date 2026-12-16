@@ -1,4 +1,4 @@
-import { GigType, ViewMode } from '@/types';
+import { GigType } from '@/types';
 
 export type FacetKey = 'year' | 'event' | 'venue' | 'artist';
 
@@ -41,17 +41,12 @@ export function parseFilters(params: URLSearchParams): Filters {
   return next;
 }
 
-export function parseView(params: URLSearchParams): ViewMode {
-  return params.get('view') === 'grid' ? 'grid' : 'list';
-}
-
-export function serializeFilters(filters: Filters, view: ViewMode = 'list'): string {
+export function serializeFilters(filters: Filters): string {
   const params = new URLSearchParams();
   for (const key of FACET_KEYS) {
     for (const value of filters[key]) params.append(key, value);
   }
   if (filters.q) params.set('q', filters.q);
-  if (view === 'grid') params.set('view', 'grid');
   const query = params.toString();
   return query ? `/?${query}` : '/';
 }

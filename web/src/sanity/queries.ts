@@ -22,7 +22,11 @@ const allGigsQuery = `
 `;
 
 export async function getAllGigs() {
-  const data = await client.fetch<GigType[]>(allGigsQuery);
+  /* The wall renders per request now (it reads the view cookie), so the gigs themselves
+     have to stay in the data cache or every visit would refetch all 1400. */
+  const data = await client.fetch<GigType[]>(allGigsQuery, {}, {
+    next: { revalidate: 300 },
+  });
   return data;
 }
 

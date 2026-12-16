@@ -20,7 +20,9 @@ export default function Gigs({ gigs, view, cacheKey }: GigsProps) {
   const deactivateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const step = view === 'grid' ? 60 : 50;
-  const { visible, hasMore, sentinel, reveal } = useIncremental(gigs, step, cacheKey);
+  /* The view is no longer in the URL, so it has to go into the chunk key by hand —
+     the two views count in different units and must not inherit each other's limit. */
+  const { visible, hasMore, sentinel, reveal } = useIncremental(gigs, step, `${view}${cacheKey}`);
 
   const handleActivate = useCallback((gig: GigType) => {
     if (deactivateTimer.current) clearTimeout(deactivateTimer.current);

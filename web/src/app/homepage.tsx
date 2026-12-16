@@ -16,7 +16,6 @@ import {
   chipsFor,
   facetCounts,
   parseFilters,
-  parseView,
   removeValue,
   serializeFilters,
   summarise,
@@ -26,32 +25,33 @@ import { GigType, ViewMode } from '@/types';
 
 type HomePageProps = {
   gigs: GigType[];
+  initialView: ViewMode;
 };
 
-export default function Homepage({ gigs: allGigs }: HomePageProps) {
+export default function Homepage({ gigs: allGigs, initialView }: HomePageProps) {
   const searchParams = useSearchParams();
   const paramString = searchParams.toString();
 
   const urlFilters = useMemo(() => parseFilters(new URLSearchParams(paramString)), [paramString]);
-  const urlView = useMemo(() => parseView(new URLSearchParams(paramString)), [paramString]);
-  const urlString = useMemo(() => serializeFilters(urlFilters, urlView), [urlFilters, urlView]);
+  const urlString = useMemo(() => serializeFilters(urlFilters), [urlFilters]);
 
   const [filters, setFilters] = useState<Filters>(urlFilters);
-  const [view, setView] = useState<ViewMode>(urlView);
   const [seenUrl, setSeenUrl] = useState(urlString);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  /* A preference, not URL state: it survives filtering and is not carried by a shared
+     link. Kept in a cookie so the server renders the chosen view directly. */
+  const [view, setView] = useState<ViewMode>(initialView);
 
   /* Back/forward changed the URL under us — adopt it (React's "adjust state on prop change"). */
   if (urlString !== seenUrl) {
     setSeenUrl(urlString);
     setFilters(urlFilters);
-    setView(urlView);
   }
 
-  const commit = useCallback((next: Filters, nextView: ViewMode) => {
-    const url = serializeFilters(next, nextView);
+  const commit = useCallback((next: Filters) => {
+    const url = serializeFilters(next);
     setFilters(next);
-    setView(nextView);
     setSeenUrl(url);
     window.history.pushState(null, '', url);
   }, []);
@@ -68,29 +68,33 @@ export default function Homepage({ gigs: allGigs }: HomePageProps) {
   const stale = visibleGigs !== filteredGigs;
 
   const handleToggleFacet = useCallback(
-    (key: FacetKey, value: string) => commit(toggleValue(filters, key, value), view),
-    [commit, filters, view]
+    (key: FacetKey, value: string) => commit(toggleValue(filters, key, value)),
+    [commit, filters]
   );
 
   const handleRemoveChip = useCallback(
-    (key: FacetKey, value: string) => commit(removeValue(filters, key, value), view),
-    [commit, filters, view]
+    (key: FacetKey, value: string) => commit(removeValue(filters, key, value)),
+    [commit, filters]
   );
 
   const handleSubmitQuery = useCallback(
-    (value: string) => commit({ ...filters, q: value }, view),
-    [commit, filters, view]
+    (value: string) => commit({ ...filters, q: value }),
+    [commit, filters]
   );
 
   const handleClearQuery = useCallback(
-    () => commit({ ...filters, q: '' }, view),
-    [commit, filters, view]
-  );
-  const handleClearAll = useCallback(() => commit(EMPTY_FILTERS, view), [commit, view]);
-  const handleSetView = useCallback(
-    (next: ViewMode) => commit(filters, next),
+    () => commit({ ...filters, q: '' }),
     [commit, filters]
   );
+  const handleClearAll = useCallback(() => commit(EMPTY_FILTERS), [commit]);
+
+  const handleSetView = useCallback((next: ViewMode) => {
+    setView(next);
+    document.cookie =
+      next === 'grid'
+        ? 'view=; path=/; max-age=0'
+        : `view=${next}; path=/; max-age=31536000; samesite=lax`;
+  }, []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   useEffect(() => {
